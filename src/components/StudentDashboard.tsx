@@ -11,6 +11,7 @@ import {
   Play,
   Printer,
   Search,
+  ShieldCheck,
   StickyNote,
   Trash2,
   User,
@@ -73,6 +74,8 @@ interface StudentDashboardProps {
   onUpdateProfile: (input: EnrollmentFormInput) => Promise<void>;
   onBackToCourse: () => void;
   onSignOut: () => Promise<void>;
+  isAdmin?: boolean;
+  onOpenAdminPanel?: () => void;
 }
 
 const NAV_ITEMS: { key: DashboardSection; label: string; icon: typeof LayoutDashboard }[] = [
@@ -104,6 +107,8 @@ export function StudentDashboard({
   onUpdateProfile,
   onBackToCourse,
   onSignOut,
+  isAdmin = false,
+  onOpenAdminPanel,
 }: StudentDashboardProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [noteQuery, setNoteQuery] = useState('');
@@ -291,6 +296,16 @@ export function StudentDashboard({
         </div>
 
         <div className="p-4 border-t border-slate-200 space-y-2">
+          {isAdmin && onOpenAdminPanel && (
+            <button
+              type="button"
+              onClick={onOpenAdminPanel}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-[#dc5220] bg-[#fff1ea] hover:bg-orange-100 rounded-lg transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Admin Panel</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onBackToCourse}

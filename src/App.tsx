@@ -5,12 +5,13 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
+import { AdminPanel } from './components/AdminPanel';
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CourseLanding } from './components/CourseLanding';
 import { StudentDashboard } from './components/StudentDashboard';
 import { ALL_LESSONS, getLessonById } from './data/courseData';
-import { auth, googleProvider } from './lib/firebase';
+import { auth, googleProvider, isAdminUser } from './lib/firebase';
 import {
   createLessonNote,
   createOrUpdateEnrollment,
@@ -32,7 +33,7 @@ import type {
   StudyLogRecord,
 } from './types/course';
 
-type AppView = 'landing' | 'dashboard';
+type AppView = 'landing' | 'dashboard' | 'admin';
 
 function SeekhoApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -51,8 +52,11 @@ function SeekhoApp() {
   const [loadingStudentData, setLoadingStudentData] = useState(false);
   const [isSubmittingEnroll, setIsSubmittingEnroll] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [adminNotice, setAdminNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+
+  const userIsAdmin = isAdminUser(user);
 
   const loadStudentWorkspace = useCallback(async (uid: string) => {
     setLoadingStudentData(true);
@@ -84,6 +88,9 @@ function SeekhoApp() {
       setAuthReady(true);
       if (nextUser) {
         void loadStudentWorkspace(nextUser.uid);
+        if (window.location.hash === '#admin' && isAdminUser(nextUser)) {
+          setView('admin');
+        }
       } else {
         setEnrollment(null);
         setProgressMap({});
@@ -95,6 +102,17 @@ function SeekhoApp() {
     return unsubscribe;
   }, [loadStudentWorkspace]);
 
+  useEffect(() => {
+    const handleHashChange = () => {
+      if (window.location.hash === '#admin' && isAdminUser(auth.currentUser)) {
+        setView('admin');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   const handleSignInOnly = async () => {
     setEnrollError(null);
     try {
@@ -104,6 +122,9 @@ function SeekhoApp() {
       if (existing) {
         await loadStudentWorkspace(cred.user.uid);
         setView('dashboard');
+      } else if (isAdminUser(cred.user)) {
+        setView('admin');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         const enrollEl = document.getElementById('enroll');
         if (enrollEl) enrollEl.scrollIntoView({ behavior: 'smooth' });
@@ -112,6 +133,34 @@ function SeekhoApp() {
       const msg = error instanceof Error ? error.message : 'Sign-in cancelled.';
       if (!msg.includes('popup-closed-by-user')) {
         setEnrollError(msg);
+      }
+    }
+  };
+
+  const handleOpenAdminPanel = async () => {
+    setAdminNotice(null);
+    if (isAdminUser(auth.currentUser)) {
+      setView('admin');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      setUser(cred.user);
+      if (isAdminUser(cred.user)) {
+        setView('admin');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setView('landing');
+        setAdminNotice(
+          'Access denied: Admin Panel is restricted to the authorized SEEKHO AI admin account.'
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Sign-in cancelled.';
+      if (!msg.includes('popup-closed-by-user')) {
+        setAdminNotice(msg);
       }
     }
   };
@@ -340,6 +389,22 @@ function SeekhoApp() {
     );
   }
 
+  if (view === 'admin' && user && userIsAdmin) {
+    return (
+      <AdminPanel
+        adminEmail={user.email || ''}
+        hasStudentEnrollment={Boolean(enrollment)}
+        onBackToCourse={() => setView('landing')}
+        onOpenStudentDashboard={() => {
+          setActiveSection('overview');
+          setView('dashboard');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
   if (view === 'dashboard' && enrollment && user) {
     return (
       <StudentDashboard
@@ -353,6 +418,10 @@ function SeekhoApp() {
         isUpdatingProfile={isSubmittingEnroll}
         profileError={profileError}
         profileSuccess={profileSuccess}
+        isAdmin={userIsAdmin}
+        onOpenAdminPanel={() => {
+          void handleOpenAdminPanel();
+        }}
         onChangeSection={(sec) => {
           setProfileSuccess(null);
           setProfileError(null);
@@ -383,6 +452,8 @@ function SeekhoApp() {
       userEmail={user?.email}
       enrollment={enrollment}
       isSignedIn={Boolean(user)}
+      isAdmin={userIsAdmin}
+      adminNotice={adminNotice}
       isSubmitting={isSubmittingEnroll}
       enrollError={enrollError}
       onEnrollSubmit={handleEnrollSubmit}
@@ -397,6 +468,9 @@ function SeekhoApp() {
         setActiveSection('lessons');
         setView('dashboard');
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+      onOpenAdminPanel={() => {
+        void handleOpenAdminPanel();
       }}
       onSignInOnly={handleSignInOnly}
     />

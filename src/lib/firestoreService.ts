@@ -422,3 +422,95 @@ export async function recordStudyActivity(params: {
     );
   }
 }
+
+export interface ParsedPaymentInfo {
+  amountLabel: string;
+  method: string;
+  referenceId: string;
+  studentNote: string;
+}
+
+export function parsePaymentDetails(motivation: string): ParsedPaymentInfo {
+  const raw = (motivation || '').trim();
+  const match = raw.match(/^\[Paid\s+([^·]+?)\s*·\s*([^·]+?)\s*·\s*Ref:\s*([^\]]+)\]\s*(.*)$/s);
+  if (!match) {
+    return {
+      amountLabel: 'PKR 2,500',
+      method: 'Not specified',
+      referenceId: '—',
+      studentNote: raw,
+    };
+  }
+  return {
+    amountLabel: match[1].trim(),
+    method: match[2].trim(),
+    referenceId: match[3].trim(),
+    studentNote: match[4].trim(),
+  };
+}
+
+export async function fetchAllEnrollmentsForAdmin(): Promise<EnrollmentRecord[]> {
+  const path = 'enrollments';
+  try {
+    const q = query(
+      collection(db, 'enrollments'),
+      where('courseId', '==', COURSE_ID),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const list: EnrollmentRecord[] = [];
+    snap.forEach((docSnap) => {
+      list.push(docSnap.data() as EnrollmentRecord);
+    });
+    const toMillis = (val: unknown): number => {
+      if (val && typeof (val as { toMillis?: () => number }).toMillis === 'function') {
+        return (val as { toMillis: () => number }).toMillis();
+      }
+      if (val instanceof Date) return val.getTime();
+      return 0;
+    };
+    list.sort((a, b) => toMillis(b.enrolledAt) - toMillis(a.enrolledAt));
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteEnrollmentForAdmin(userId: string): Promise<void> {
+  const path = `enrollments/${userId}`;
+  try {
+    const [progressSnap, notesSnap, logsSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'enrollments', userId, 'lessonProgress'),
+          where('userId', '==', userId),
+          limit(50)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'enrollments', userId, 'notes'),
+          where('userId', '==', userId),
+          limit(200)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'enrollments', userId, 'studyLogs'),
+          where('userId', '==', userId),
+          limit(100)
+        )
+      ),
+    ]);
+
+    const deletes: Promise<void>[] = [];
+    progressSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
+    notesSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
+    logsSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
+    await Promise.all(deletes);
+
+    await deleteDoc(doc(db, 'enrollments', userId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

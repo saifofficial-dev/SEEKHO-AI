@@ -41,6 +41,8 @@ interface CourseLandingProps {
   userEmail?: string | null;
   enrollment: EnrollmentRecord | null;
   isSignedIn: boolean;
+  isAdmin?: boolean;
+  adminNotice?: string | null;
   isSubmitting: boolean;
   enrollError: string | null;
   onEnrollSubmit: (
@@ -49,6 +51,7 @@ interface CourseLandingProps {
   ) => Promise<void>;
   onOpenDashboard: () => void;
   onOpenLessonInDashboard: (lessonId: string) => void;
+  onOpenAdminPanel?: () => void;
   onSignInOnly: () => Promise<void>;
 }
 
@@ -176,11 +179,14 @@ export function CourseLanding({
   userEmail,
   enrollment,
   isSignedIn,
+  isAdmin = false,
+  adminNotice,
   isSubmitting,
   enrollError,
   onEnrollSubmit,
   onOpenDashboard,
   onOpenLessonInDashboard,
+  onOpenAdminPanel,
   onSignInOnly,
 }: CourseLandingProps) {
   const [expandedModuleId, setExpandedModuleId] = useState<string>(
@@ -248,6 +254,16 @@ export function CourseLanding({
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
+            {isAdmin && onOpenAdminPanel && (
+              <button
+                type="button"
+                onClick={onOpenAdminPanel}
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#dc5220] bg-[#fff1ea] hover:bg-orange-100 border border-orange-200/80 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Admin</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openBuyForm()}
@@ -285,6 +301,19 @@ export function CourseLanding({
                 {link.label}
               </button>
             ))}
+            {isAdmin && onOpenAdminPanel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenAdminPanel();
+                }}
+                className="mt-1 w-full inline-flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-[#dc5220] bg-[#fff1ea] hover:bg-orange-100 border border-orange-200/80 rounded-full transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Open Admin Panel</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openBuyForm()}
@@ -297,6 +326,17 @@ export function CourseLanding({
           </div>
         )}
       </header>
+
+      {adminNotice && (
+        <div
+          role="alert"
+          className="max-w-7xl mx-auto px-5 sm:px-6 pt-4"
+        >
+          <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-2xl">
+            <span>{adminNotice}</span>
+          </div>
+        </div>
+      )}
 
       <main id="home">
         {/* HERO — Soft Peach Wash */}
@@ -999,8 +1039,24 @@ export function CourseLanding({
         </div>
 
         <div className="border-t border-orange-200/60">
-          <div className="max-w-7xl mx-auto px-6 py-5 text-center text-xs text-slate-500">
-            © {new Date().getFullYear()} SEEKHO AI. All rights reserved.
+          <div
+            className={`max-w-7xl mx-auto px-6 py-5 text-xs text-slate-500 ${
+              isAdmin && onOpenAdminPanel
+                ? 'flex flex-col sm:flex-row items-center justify-between gap-3'
+                : 'text-center'
+            }`}
+          >
+            <span>© {new Date().getFullYear()} SEEKHO AI. All rights reserved.</span>
+            {isAdmin && onOpenAdminPanel && (
+              <button
+                type="button"
+                onClick={onOpenAdminPanel}
+                className="inline-flex items-center gap-1.5 text-slate-500 hover:text-[#dc5220] font-medium transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin Panel</span>
+              </button>
+            )}
           </div>
         </div>
       </footer>

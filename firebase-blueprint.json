@@ -248,7 +248,7 @@
   "firestore": {
     "/enrollments/{userId}": {
       "schema": { "$ref": "#/entities/Enrollment" },
-      "description": "Owner-only enrollment record for the student containing PII and course preferences."
+      "description": "Enrollment record for the student containing PII and course preferences; readable by owner and verified platform admin."
     },
     "/enrollments/{userId}/lessonProgress/{lessonId}": {
       "schema": { "$ref": "#/entities/LessonProgress" },

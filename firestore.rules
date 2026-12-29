@@ -36,6 +36,11 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    // Bootstrapped Admin: strictly requires verified email matching platform owner
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'saifurrehmanakhter@gmail.com';
+    }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
@@ -189,10 +194,10 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- /enrollments/{userId} (PII Isolated, Owner-Only, No Blanket List) ---
+    // --- /enrollments/{userId} (PII Isolated, Owner + Verified Admin Read) ---
     match /enrollments/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.courseId == 'applied-ai-engineering';
 
       allow create: if isValidId(userId)
         && isVerifiedOwner(userId)
@@ -238,12 +243,12 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+      allow delete: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
 
       // --- /enrollments/{userId}/lessonProgress/{lessonId} ---
       match /lessonProgress/{lessonId} {
-        allow get: if isValidId(userId) && isValidSlug(lessonId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidSlug(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.userId == userId;
 
         allow create: if isValidId(userId)
           && isValidSlug(lessonId)
@@ -271,13 +276,13 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['quizPassed', 'quizScore', 'completed', 'watchSeconds', 'updatedAt'])
           );
 
-        allow delete: if isValidId(userId) && isValidSlug(lessonId) && hasParentEnrollment(userId);
+        allow delete: if isValidId(userId) && isValidSlug(lessonId) && (hasParentEnrollment(userId) || isAdmin());
       }
 
       // --- /enrollments/{userId}/notes/{noteId} ---
       match /notes/{noteId} {
-        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(noteId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.userId == userId;
 
         allow create: if isValidId(userId)
           && isValidId(noteId)
@@ -301,13 +306,13 @@ service cloud.firestore {
             'updatedAt'
           ]);
 
-        allow delete: if isValidId(userId) && isValidId(noteId) && hasParentEnrollment(userId);
+        allow delete: if isValidId(userId) && isValidId(noteId) && (hasParentEnrollment(userId) || isAdmin());
       }
 
       // --- /enrollments/{userId}/studyLogs/{dateKey} ---
       match /studyLogs/{dateKey} {
-        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.userId == userId;
 
         allow create: if isValidId(userId)
           && isValidDateKey(dateKey)
@@ -328,7 +333,7 @@ service cloud.firestore {
             'updatedAt'
           ]);
 
-        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && hasParentEnrollment(userId);
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && (hasParentEnrollment(userId) || isAdmin());
       }
     }
   }
