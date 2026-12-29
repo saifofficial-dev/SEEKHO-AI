@@ -60,6 +60,14 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/enrollments/$(userId)).data.userId == request.auth.uid;
     }
 
+    // Approved Master Gate: student can only write/track course progress after admin approval
+    function hasApprovedEnrollment(userId) {
+      return isVerifiedOwner(userId)
+        && exists(/databases/$(database)/documents/enrollments/$(userId))
+        && get(/databases/$(database)/documents/enrollments/$(userId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/enrollments/$(userId)).data.status in ['active', 'completed'];
+    }
+
     // --- Entity Validation Blueprints (called on BOTH create and update) ---
     function isValidEnrollment(data, userId) {
       return data.keys().hasAll([
@@ -96,7 +104,7 @@ service cloud.firestore {
           'enrolledAt',
           'updatedAt'
         ])
-        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.userId is string && data.userId == userId
         && data.courseId is string && data.courseId == 'applied-ai-engineering'
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 150
@@ -107,11 +115,40 @@ service cloud.firestore {
         && data.preferredTrack is string && data.preferredTrack in ['foundations', 'llm_apps', 'agents_deployment']
         && data.weeklyHoursGoal is number && data.weeklyHoursGoal >= 1 && data.weeklyHoursGoal <= 40
         && data.motivation is string && data.motivation.size() <= 500
-        && data.status is string && data.status in ['active', 'completed']
+        && data.status is string && data.status in ['pending', 'active', 'completed', 'rejected']
         && data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 12
         && data.totalLessons is number && data.totalLessons == 12
         && data.enrolledAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentProof(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'paymentMethod',
+          'amountLabel',
+          'transactionRef',
+          'fileName',
+          'imageData',
+          'uploadedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'paymentMethod',
+          'amountLabel',
+          'transactionRef',
+          'fileName',
+          'imageData',
+          'uploadedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.paymentMethod is string && data.paymentMethod == 'JazzCash'
+        && data.amountLabel is string && data.amountLabel.size() >= 1 && data.amountLabel.size() <= 30
+        && data.transactionRef is string && data.transactionRef.size() >= 4 && data.transactionRef.size() <= 60
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
+        && data.imageData is string && data.imageData.size() >= 50 && data.imageData.size() <= 650000
+          && data.imageData.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.uploadedAt is timestamp;
     }
 
     function isValidLessonProgress(data, userId, lessonId) {
@@ -198,7 +235,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- /enrollments/{userId} (PII Isolated, Owner + Verified Admin Read) ---
+    // --- /enrollments/{userId} (PII Isolated, Admin Approval Required) ---
     match /enrollments/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin() && resource.data.courseId == 'applied-ai-engineering';
@@ -206,13 +243,13 @@ service cloud.firestore {
       allow create: if isValidId(userId)
         && isVerifiedOwner(userId)
         && isValidEnrollment(incoming(), userId)
-        && incoming().status == 'active'
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
         && incoming().completedCount == 0
         && incoming().enrolledAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isValidId(userId)
-        && isVerifiedOwner(userId)
         && isValidEnrollment(incoming(), userId)
         && incoming().userId == existing().userId
         && incoming().courseId == existing().courseId
@@ -220,22 +257,55 @@ service cloud.firestore {
         && incoming().enrolledAt == existing().enrolledAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Update student enrollment profile preferences
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'fullName',
-            'email',
-            'phone',
-            'experienceLevel',
-            'learningGoal',
-            'preferredTrack',
-            'weeklyHoursGoal',
-            'motivation',
-            'updatedAt'
-          ])
-          ||
-          // Action 2: Sync course completion count and active/completed status
+          // Tier 1 (Admin): Approve or reject student payment / status
           (
-            incoming().diff(existing()).affectedKeys().hasOnly([
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Tier 2 (Student Owner): Resubmit payment details while pending or rejected (cannot self-approve)
+          (
+            isVerifiedOwner(userId)
+            && incoming().userId == request.auth.uid
+            && existing().status in ['pending', 'rejected']
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'email',
+              'phone',
+              'experienceLevel',
+              'learningGoal',
+              'preferredTrack',
+              'weeklyHoursGoal',
+              'motivation',
+              'status',
+              'updatedAt'
+            ])
+          )
+          ||
+          // Tier 2 (Student Owner): Update profile preferences without changing approval status
+          (
+            isVerifiedOwner(userId)
+            && incoming().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'email',
+              'phone',
+              'experienceLevel',
+              'learningGoal',
+              'preferredTrack',
+              'weeklyHoursGoal',
+              'motivation',
+              'updatedAt'
+            ])
+          )
+          ||
+          // Tier 2 (Approved Student Owner): Sync course completion count and active/completed status
+          (
+            isVerifiedOwner(userId)
+            && incoming().userId == request.auth.uid
+            && existing().status in ['active', 'completed']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
               'completedCount',
               'status',
               'updatedAt'
@@ -249,6 +319,36 @@ service cloud.firestore {
 
       allow delete: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
 
+      // --- /enrollments/{userId}/paymentProof/{proofId} ---
+      match /paymentProof/{proofId} {
+        allow get: if isValidId(userId) && proofId == 'receipt' && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.userId == userId;
+
+        allow create: if isValidId(userId)
+          && proofId == 'receipt'
+          && hasParentEnrollment(userId)
+          && isValidPaymentProof(incoming(), userId)
+          && incoming().uploadedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && proofId == 'receipt'
+          && hasParentEnrollment(userId)
+          && isValidPaymentProof(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().uploadedAt == request.time
+          && get(/databases/$(database)/documents/enrollments/$(userId)).data.status in ['pending', 'rejected']
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'paymentMethod',
+            'amountLabel',
+            'transactionRef',
+            'fileName',
+            'imageData',
+            'uploadedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && proofId == 'receipt' && (hasParentEnrollment(userId) || isAdmin());
+      }
+
       // --- /enrollments/{userId}/lessonProgress/{lessonId} ---
       match /lessonProgress/{lessonId} {
         allow get: if isValidId(userId) && isValidSlug(lessonId) && (isOwner(userId) || isAdmin());
@@ -256,13 +356,13 @@ service cloud.firestore {
 
         allow create: if isValidId(userId)
           && isValidSlug(lessonId)
-          && hasParentEnrollment(userId)
+          && hasApprovedEnrollment(userId)
           && isValidLessonProgress(incoming(), userId, lessonId)
           && incoming().updatedAt == request.time;
 
         allow update: if isValidId(userId)
           && isValidSlug(lessonId)
-          && hasParentEnrollment(userId)
+          && hasApprovedEnrollment(userId)
           && isValidLessonProgress(incoming(), userId, lessonId)
           && incoming().userId == existing().userId
           && incoming().lessonId == existing().lessonId
@@ -290,14 +390,14 @@ service cloud.firestore {
 
         allow create: if isValidId(userId)
           && isValidId(noteId)
-          && hasParentEnrollment(userId)
+          && hasApprovedEnrollment(userId)
           && isValidLessonNote(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
 
         allow update: if isValidId(userId)
           && isValidId(noteId)
-          && hasParentEnrollment(userId)
+          && hasApprovedEnrollment(userId)
           && isValidLessonNote(incoming(), userId)
           && incoming().userId == existing().userId
           && incoming().lessonId == existing().lessonId
@@ -320,13 +420,13 @@ service cloud.firestore {
 
         allow create: if isValidId(userId)
           && isValidDateKey(dateKey)
-          && hasParentEnrollment(userId)
+          && hasApprovedEnrollment(userId)
           && isValidStudyLog(incoming(), userId, dateKey)
           && incoming().updatedAt == request.time;
 
         allow update: if isValidId(userId)
           && isValidDateKey(dateKey)
-          && hasParentEnrollment(userId)
+          && hasApprovedEnrollment(userId)
           && isValidStudyLog(incoming(), userId, dateKey)
           && incoming().userId == existing().userId
           && incoming().dateKey == existing().dateKey

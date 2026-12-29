@@ -5,7 +5,7 @@ export type LearningGoal =
   | 'build_product'
   | 'academic_research';
 export type PreferredTrack = 'foundations' | 'llm_apps' | 'agents_deployment';
-export type EnrollmentStatus = 'active' | 'completed';
+export type EnrollmentStatus = 'pending' | 'active' | 'completed' | 'rejected';
 
 export interface EnrollmentRecord {
   userId: string;
@@ -25,6 +25,22 @@ export interface EnrollmentRecord {
   updatedAt: unknown;
 }
 
+export interface PaymentProofRecord {
+  userId: string;
+  paymentMethod: 'JazzCash';
+  amountLabel: string;
+  transactionRef: string;
+  fileName: string;
+  imageData: string;
+  uploadedAt: unknown;
+}
+
+export interface EnrollmentReceiptPayload {
+  transactionRef: string;
+  fileName: string;
+  imageData: string;
+}
+
 export interface EnrollmentFormInput {
   fullName: string;
   email: string;
@@ -34,6 +50,7 @@ export interface EnrollmentFormInput {
   preferredTrack: PreferredTrack;
   weeklyHoursGoal: number;
   motivation: string;
+  receipt?: EnrollmentReceiptPayload;
 }
 
 export interface LessonProgressRecord {

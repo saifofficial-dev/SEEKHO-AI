@@ -64,8 +64,8 @@
         },
         "status": {
           "type": "string",
-          "enum": ["active", "completed"],
-          "description": "Current enrollment completion status."
+          "enum": ["pending", "active", "completed", "rejected"],
+          "description": "Admin approval and completion status."
         },
         "completedCount": {
           "type": "number",
@@ -243,24 +243,78 @@
         "lessonsCompleted",
         "updatedAt"
       ]
+    },
+    "PaymentProof": {
+      "title": "PaymentProof",
+      "description": "Compressed JazzCash payment receipt screenshot uploaded by the student for admin verification.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["JazzCash"]
+        },
+        "amountLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "transactionRef": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 60
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "imageData": {
+          "type": "string",
+          "minLength": 50,
+          "maxLength": 650000
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "paymentMethod",
+        "amountLabel",
+        "transactionRef",
+        "fileName",
+        "imageData",
+        "uploadedAt"
+      ]
     }
   },
   "firestore": {
     "/enrollments/{userId}": {
       "schema": { "$ref": "#/entities/Enrollment" },
-      "description": "Enrollment record for the student containing PII and course preferences; readable by owner and verified platform admin."
+      "description": "Enrollment record for the student containing PII, payment reference, and approval status; readable by owner and verified admins."
+    },
+    "/enrollments/{userId}/paymentProof/{proofId}": {
+      "schema": { "$ref": "#/entities/PaymentProof" },
+      "description": "Compressed JazzCash payment receipt screenshot; readable by owner and verified admins only."
     },
     "/enrollments/{userId}/lessonProgress/{lessonId}": {
       "schema": { "$ref": "#/entities/LessonProgress" },
-      "description": "Per-lesson video progress, completion state, and quiz checkpoint scores."
+      "description": "Per-lesson video progress, completion state, and quiz checkpoint scores (requires admin-approved enrollment)."
     },
     "/enrollments/{userId}/notes/{noteId}": {
       "schema": { "$ref": "#/entities/LessonNote" },
-      "description": "Timestamped study notes created by the enrolled student."
+      "description": "Timestamped study notes created by the approved student."
     },
     "/enrollments/{userId}/studyLogs/{dateKey}": {
       "schema": { "$ref": "#/entities/StudyLog" },
-      "description": "Daily study minutes and completed lesson totals for the student dashboard chart."
+      "description": "Daily study minutes and completed lesson totals for the approved student dashboard chart."
     }
   }
 }

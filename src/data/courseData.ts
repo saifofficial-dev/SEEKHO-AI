@@ -19,13 +19,20 @@ const ytThumb = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefaul
 const ytWatch = (videoId: string) =>
   `https://www.youtube.com/watch?v=${videoId}&list=${YOUTUBE_PLAYLIST_ID}`;
 
+export const JAZZCASH_ACCOUNT = {
+  method: 'JazzCash' as const,
+  number: '03117999812',
+  accountName: 'Zahid Ahmed',
+  amountLabel: 'PKR 2,500',
+};
+
 export const COURSE_META = {
   id: COURSE_ID,
   brand: 'SEEKHO AI',
   title: 'Complete AI Course for Beginners',
   subtitle: '12 Video Classes — From AI Basics to Creative AI Tools',
   priceLabel: 'PKR 2,500',
-  priceNote: 'One-time enrollment · Lifetime dashboard access',
+  priceNote: 'One-time JazzCash payment · Admin-verified portal access',
   summary:
     'One complete, beginner-friendly AI video course taught across 12 practical classes. Enroll through our form to unlock all 12 embedded video lectures covering AI basics, LLMs, Machine Learning, ChatGPT, Google Gemini, NotebookLM, presentations, AI videos, voices, animations, and songs.',
   playlistId: YOUTUBE_PLAYLIST_ID,

@@ -12,12 +12,15 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { ALL_LESSONS, COURSE_ID } from '../data/courseData';
+import { ALL_LESSONS, COURSE_ID, JAZZCASH_ACCOUNT } from '../data/courseData';
 import type {
   EnrollmentFormInput,
+  EnrollmentReceiptPayload,
   EnrollmentRecord,
+  EnrollmentStatus,
   LessonNoteRecord,
   LessonProgressRecord,
+  PaymentProofRecord,
   StudyLogRecord,
 } from '../types/course';
 import { db, handleFirestoreError, OperationType } from './firebase';
@@ -119,12 +122,26 @@ export async function createOrUpdateEnrollment(
         userId,
         courseId: COURSE_ID,
         ...clean,
-        status: 'active',
+        status: 'pending',
         completedCount: 0,
         totalLessons: ALL_LESSONS.length,
         enrolledAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      if (input.receipt) {
+        await savePaymentProof(userId, input.receipt, false);
+      }
+    } else if (
+      input.receipt &&
+      (existing.status === 'pending' || existing.status === 'rejected')
+    ) {
+      await updateDoc(ref, {
+        ...clean,
+        status: 'pending',
+        updatedAt: serverTimestamp(),
+      });
+      const existingProof = await fetchPaymentProof(userId);
+      await savePaymentProof(userId, input.receipt, Boolean(existingProof));
     } else {
       await updateDoc(ref, {
         ...clean,
@@ -139,6 +156,79 @@ export async function createOrUpdateEnrollment(
       existing ? OperationType.UPDATE : OperationType.CREATE,
       path
     );
+  }
+}
+
+export async function savePaymentProof(
+  userId: string,
+  receipt: EnrollmentReceiptPayload,
+  existsAlready: boolean
+): Promise<void> {
+  const path = `enrollments/${userId}/paymentProof/receipt`;
+  const cleanFileName = receipt.fileName.trim().slice(0, 120) || 'jazzcash-receipt.jpg';
+  const cleanRef = receipt.transactionRef.trim().slice(0, 60);
+  if (cleanRef.length < 4) {
+    throw new Error('Please enter a valid JazzCash Transaction ID.');
+  }
+  if (!/^data:image\/(jpeg|jpg|png|webp);base64,/.test(receipt.imageData)) {
+    throw new Error('Invalid payment screenshot format.');
+  }
+  try {
+    const ref = doc(db, 'enrollments', userId, 'paymentProof', 'receipt');
+    if (!existsAlready) {
+      await setDoc(ref, {
+        userId,
+        paymentMethod: 'JazzCash',
+        amountLabel: JAZZCASH_ACCOUNT.amountLabel,
+        transactionRef: cleanRef,
+        fileName: cleanFileName,
+        imageData: receipt.imageData,
+        uploadedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        paymentMethod: 'JazzCash',
+        amountLabel: JAZZCASH_ACCOUNT.amountLabel,
+        transactionRef: cleanRef,
+        fileName: cleanFileName,
+        imageData: receipt.imageData,
+        uploadedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existsAlready ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function fetchPaymentProof(
+  userId: string
+): Promise<PaymentProofRecord | null> {
+  const path = `enrollments/${userId}/paymentProof/receipt`;
+  try {
+    const snap = await getDoc(doc(db, 'enrollments', userId, 'paymentProof', 'receipt'));
+    if (!snap.exists()) return null;
+    return snap.data() as PaymentProofRecord;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function adminUpdateEnrollmentStatus(
+  userId: string,
+  nextStatus: EnrollmentStatus
+): Promise<void> {
+  const path = `enrollments/${userId}`;
+  try {
+    await updateDoc(doc(db, 'enrollments', userId), {
+      status: nextStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -479,7 +569,7 @@ export async function fetchAllEnrollmentsForAdmin(): Promise<EnrollmentRecord[]>
 export async function deleteEnrollmentForAdmin(userId: string): Promise<void> {
   const path = `enrollments/${userId}`;
   try {
-    const [progressSnap, notesSnap, logsSnap] = await Promise.all([
+    const [progressSnap, notesSnap, logsSnap, proofSnap] = await Promise.all([
       getDocs(
         query(
           collection(db, 'enrollments', userId, 'lessonProgress'),
@@ -501,12 +591,20 @@ export async function deleteEnrollmentForAdmin(userId: string): Promise<void> {
           limit(100)
         )
       ),
+      getDocs(
+        query(
+          collection(db, 'enrollments', userId, 'paymentProof'),
+          where('userId', '==', userId),
+          limit(5)
+        )
+      ),
     ]);
 
     const deletes: Promise<void>[] = [];
     progressSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
     notesSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
     logsSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
+    proofSnap.forEach((d) => deletes.push(deleteDoc(d.ref)));
     await Promise.all(deletes);
 
     await deleteDoc(doc(db, 'enrollments', userId));

@@ -9,6 +9,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CourseLanding } from './components/CourseLanding';
+import { PendingApprovalScreen } from './components/PendingApprovalScreen';
 import { StudentDashboard } from './components/StudentDashboard';
 import { ALL_LESSONS, getLessonById } from './data/courseData';
 import { auth, googleProvider, isAdminUser } from './lib/firebase';
@@ -33,7 +34,13 @@ import type {
   StudyLogRecord,
 } from './types/course';
 
-type AppView = 'landing' | 'dashboard' | 'admin';
+type AppView = 'landing' | 'dashboard' | 'pending' | 'admin';
+
+function isApprovedEnrollment(record: EnrollmentRecord | null): boolean {
+  return Boolean(
+    record && (record.status === 'active' || record.status === 'completed')
+  );
+}
 
 function SeekhoApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -63,7 +70,7 @@ function SeekhoApp() {
     try {
       const existingEnrollment = await fetchEnrollment(uid);
       setEnrollment(existingEnrollment);
-      if (existingEnrollment) {
+      if (isApprovedEnrollment(existingEnrollment)) {
         const [prog, studentNotes, logs] = await Promise.all([
           fetchAllLessonProgress(uid),
           fetchAllNotes(uid),
@@ -77,6 +84,7 @@ function SeekhoApp() {
         setNotes([]);
         setStudyLogs({});
       }
+      return existingEnrollment;
     } finally {
       setLoadingStudentData(false);
     }
@@ -119,9 +127,12 @@ function SeekhoApp() {
       const cred = await signInWithPopup(auth, googleProvider);
       const existing = await fetchEnrollment(cred.user.uid);
       setEnrollment(existing);
-      if (existing) {
+      if (existing && isApprovedEnrollment(existing)) {
         await loadStudentWorkspace(cred.user.uid);
         setView('dashboard');
+      } else if (existing) {
+        setView('pending');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (isAdminUser(cred.user)) {
         setView('admin');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -185,17 +196,49 @@ function SeekhoApp() {
         existing
       );
       setEnrollment(saved);
-      await loadStudentWorkspace(currentUser.uid);
-      setActiveLessonId(targetLessonId || ALL_LESSONS[0].id);
-      setAutoPlayLesson(true);
-      setActiveSection('lessons');
-      setView('dashboard');
+      if (targetLessonId) setActiveLessonId(targetLessonId);
+      if (isApprovedEnrollment(saved)) {
+        await loadStudentWorkspace(currentUser.uid);
+        setActiveLessonId(targetLessonId || ALL_LESSONS[0].id);
+        setAutoPlayLesson(true);
+        setActiveSection('lessons');
+        setView('dashboard');
+      } else {
+        setView('pending');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Enrollment failed.';
       if (!msg.includes('popup-closed-by-user')) {
         setEnrollError(msg);
       }
+    } finally {
+      setIsSubmittingEnroll(false);
+    }
+  };
+
+  const handleRefreshApprovalStatus = async () => {
+    if (!user) return;
+    const updated = await loadStudentWorkspace(user.uid);
+    if (isApprovedEnrollment(updated)) {
+      setActiveSection('overview');
+      setView('dashboard');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleResubmitPayment = async (input: EnrollmentFormInput) => {
+    if (!user || !enrollment) return;
+    setEnrollError(null);
+    setIsSubmittingEnroll(true);
+    try {
+      const saved = await createOrUpdateEnrollment(user.uid, input, enrollment);
+      setEnrollment(saved);
+      setView('pending');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not resubmit payment.';
+      setEnrollError(msg);
     } finally {
       setIsSubmittingEnroll(false);
     }
@@ -393,7 +436,7 @@ function SeekhoApp() {
     return (
       <AdminPanel
         adminEmail={user.email || ''}
-        hasStudentEnrollment={Boolean(enrollment)}
+        hasStudentEnrollment={isApprovedEnrollment(enrollment)}
         onBackToCourse={() => setView('landing')}
         onOpenStudentDashboard={() => {
           setActiveSection('overview');
@@ -405,7 +448,29 @@ function SeekhoApp() {
     );
   }
 
-  if (view === 'dashboard' && enrollment && user) {
+  if (
+    enrollment &&
+    user &&
+    (view === 'pending' || (view === 'dashboard' && !isApprovedEnrollment(enrollment)))
+  ) {
+    return (
+      <PendingApprovalScreen
+        enrollment={enrollment}
+        isAdmin={userIsAdmin}
+        isSubmitting={isSubmittingEnroll}
+        submitError={enrollError}
+        onRefreshStatus={handleRefreshApprovalStatus}
+        onResubmit={handleResubmitPayment}
+        onOpenAdminPanel={() => {
+          void handleOpenAdminPanel();
+        }}
+        onBackToCourse={() => setView('landing')}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  if (view === 'dashboard' && enrollment && user && isApprovedEnrollment(enrollment)) {
     return (
       <StudentDashboard
         enrollment={enrollment}
@@ -458,15 +523,23 @@ function SeekhoApp() {
       enrollError={enrollError}
       onEnrollSubmit={handleEnrollSubmit}
       onOpenDashboard={() => {
-        setActiveSection('overview');
-        setView('dashboard');
+        if (isApprovedEnrollment(enrollment)) {
+          setActiveSection('overview');
+          setView('dashboard');
+        } else {
+          setView('pending');
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       onOpenLessonInDashboard={(lessonId) => {
-        setActiveLessonId(lessonId);
-        setAutoPlayLesson(true);
-        setActiveSection('lessons');
-        setView('dashboard');
+        if (isApprovedEnrollment(enrollment)) {
+          setActiveLessonId(lessonId);
+          setAutoPlayLesson(true);
+          setActiveSection('lessons');
+          setView('dashboard');
+        } else {
+          setView('pending');
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       onOpenAdminPanel={() => {

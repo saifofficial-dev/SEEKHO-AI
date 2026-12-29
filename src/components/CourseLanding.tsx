@@ -143,23 +143,23 @@ const TOPICS = [
 const FAQS = [
   {
     q: 'How do I buy and unlock the course?',
-    a: `Click "Buy Course (${COURSE_META.priceLabel})" or click on any locked class card below. Fill out the enrollment form with your details and payment reference, sign in with Google, and all 12 video classes unlock immediately and start playing.`,
+    a: `Click "Buy Course (${COURSE_META.priceLabel})" or any locked class card below. Send ${COURSE_META.priceLabel} via JazzCash to 03117999812 (Zahid Ahmed), enter your Transaction ID, upload the payment screenshot, and sign in with Google. Once our admin verifies your payment, your Student Portal unlocks automatically.`,
   },
   {
     q: 'Is there only one course on SEEKHO AI?',
     a: 'Yes. SEEKHO AI offers strictly one complete paid AI course containing all 12 sequential video lectures so students stay focused and finish everything in one place.',
   },
   {
-    q: 'Are videos playable before enrollment?',
-    a: 'No. All 12 classes stay locked until you complete the enrollment form. Right after enrolling, the selected video class unlocks and starts playing inside your personal Student Dashboard.',
+    q: 'Are videos playable before admin approval?',
+    a: 'No. All 12 classes stay locked until you submit your JazzCash payment screenshot and the admin approves your account. After approval, you get full access inside your Student Dashboard.',
   },
   {
     q: 'How is my learning progress tracked?',
-    a: 'Once enrolled, your Student Dashboard tracks completed classes, checkpoint quiz scores, saved timestamped notes, a 7-day study activity chart, and a printable completion certificate.',
+    a: 'Once approved, your Student Dashboard tracks completed classes, checkpoint quiz scores, saved timestamped notes, a 7-day study activity chart, and a printable completion certificate.',
   },
   {
-    q: 'What payment methods are supported on the form?',
-    a: 'You can enter your payment reference from Easypaisa, JazzCash, Bank Transfer, or Debit / Credit Card directly inside the enrollment form.',
+    q: 'What payment method is accepted?',
+    a: 'We accept JazzCash only. Send PKR 2,500 to 03117999812 (Account Name: Zahid Ahmed), enter your Transaction ID, and upload the payment screenshot inside the enrollment form.',
   },
   {
     q: 'Do I get a certificate after finishing?',
@@ -280,7 +280,15 @@ export function CourseLanding({
               onClick={() => openBuyForm()}
               className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-slate-950 hover:bg-[#14b89a] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
-              <span>{enrollment ? 'Open Dashboard' : 'Buy Course'}</span>
+              <span>
+                {!enrollment
+                  ? 'Buy Course'
+                  : enrollment.status === 'pending'
+                  ? 'Pending Approval'
+                  : enrollment.status === 'rejected'
+                  ? 'Resubmit Payment'
+                  : 'Open Dashboard'}
+              </span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
@@ -343,9 +351,13 @@ export function CourseLanding({
               onClick={() => openBuyForm()}
               className="mt-2 w-full py-3 text-sm font-semibold text-white bg-[#14b89a] hover:bg-[#0fa085] rounded-full transition-colors cursor-pointer"
             >
-              {enrollment
-                ? 'Open Student Dashboard'
-                : `Buy Course — ${COURSE_META.priceLabel}`}
+              {!enrollment
+                ? `Buy Course — ${COURSE_META.priceLabel}`
+                : enrollment.status === 'pending'
+                ? 'Verification Pending'
+                : enrollment.status === 'rejected'
+                ? 'Resubmit Payment Proof'
+                : 'Open Student Dashboard'}
             </button>
           </div>
         )}
@@ -391,9 +403,13 @@ export function CourseLanding({
                     className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[#14b89a] hover:bg-[#0fa085] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
                   >
                     <span>
-                      {enrollment
-                        ? 'Open Course & Play'
-                        : `Buy Course — ${COURSE_META.priceLabel}`}
+                      {!enrollment
+                        ? `Buy Course — ${COURSE_META.priceLabel}`
+                        : enrollment.status === 'pending'
+                        ? 'Check Approval Status'
+                        : enrollment.status === 'rejected'
+                        ? 'Resubmit Payment'
+                        : 'Open Course & Play'}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
@@ -1101,7 +1117,7 @@ export function CourseLanding({
                   Buy &amp; Enroll in {COURSE_META.title}
                 </h2>
                 <p className="mt-1 text-xs font-medium text-[#f26430]">
-                  Complete the form below to unlock all 12 classes immediately.
+                  Pay via JazzCash, upload screenshot, and get approved for portal access.
                 </p>
               </div>
               <button
