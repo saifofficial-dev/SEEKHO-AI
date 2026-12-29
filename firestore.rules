@@ -36,9 +36,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    // Bootstrapped Admin: strictly requires verified email matching designated admin
+    // Bootstrapped Admins: strictly requires verified email matching authorized admin allowlist
     function isAdmin() {
-      return isVerified() && request.auth.token.email == 'noshaykhan61@gmail.com';
+      return isVerified()
+        && request.auth.token.email in [
+          'noshaykhan61@gmail.com',
+          'saifurrehmanakhter@gmail.com'
+        ];
     }
 
     function isOwner(userId) {

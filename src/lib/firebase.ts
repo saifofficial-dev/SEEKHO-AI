@@ -9,14 +9,18 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export const ADMIN_EMAIL = 'noshaykhan61@gmail.com';
+export const ADMIN_EMAILS = [
+  'noshaykhan61@gmail.com',
+  'saifurrehmanakhter@gmail.com',
+] as const;
 
 export function isAdminUser(user: User | null | undefined): boolean {
+  const email = user?.email?.toLowerCase();
   return Boolean(
     user &&
       user.emailVerified &&
-      user.email &&
-      user.email.toLowerCase() === ADMIN_EMAIL
+      email &&
+      ADMIN_EMAILS.includes(email as (typeof ADMIN_EMAILS)[number])
   );
 }
 
