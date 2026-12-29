@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-coral-500: #f26430;
+  --color-coral-600: #dc5220;
+  --color-coral-50: #fff2ec;
+  --color-peach-wash: #fff1ea;
+  --color-teal-500: #14b89a;
+  --color-teal-600: #0fa085;
+  --color-teal-700: #0d856f;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #ffffff;
+    color: #111827;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.peach-hero-bg {
+  background: linear-gradient(180deg, #fff1ea 0%, #fff7f3 62%, #ffffff 100%);
+}
+
+.peach-band-bg {
+  background: linear-gradient(180deg, #fff4ee 0%, #fffaf7 55%, #ffffff 100%);
+}
+
+.peach-footer-bg {
+  background: linear-gradient(180deg, #fff4ee 0%, #ffede4 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

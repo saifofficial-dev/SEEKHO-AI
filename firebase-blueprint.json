@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student enrollment record for the flagship Applied AI Engineering course on SEEKHO AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated student UID matching document ID."
+        },
+        "courseId": {
+          "type": "string",
+          "enum": ["applied-ai-engineering"],
+          "description": "Identifier of the single flagship SEEKHO AI course."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Student full name displayed on dashboard and certificate."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Student contact email address (PII)."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Optional contact phone number (PII)."
+        },
+        "experienceLevel": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"],
+          "description": "Self-reported AI and coding experience level."
+        },
+        "learningGoal": {
+          "type": "string",
+          "enum": ["career_switch", "upskill_engineering", "build_product", "academic_research"],
+          "description": "Primary objective for taking the course."
+        },
+        "preferredTrack": {
+          "type": "string",
+          "enum": ["foundations", "llm_apps", "agents_deployment"],
+          "description": "Preferred learning focus track."
+        },
+        "weeklyHoursGoal": {
+          "type": "number",
+          "description": "Target weekly study hours between 1 and 40."
+        },
+        "motivation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional short note about what the student wants to build."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Current enrollment completion status."
+        },
+        "completedCount": {
+          "type": "number",
+          "description": "Cached number of completed lessons (0 to 12)."
+        },
+        "totalLessons": {
+          "type": "number",
+          "description": "Total number of lessons in the course (always 12)."
+        },
+        "enrolledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when student enrolled."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "courseId",
+        "fullName",
+        "email",
+        "phone",
+        "experienceLevel",
+        "learningGoal",
+        "preferredTrack",
+        "weeklyHoursGoal",
+        "motivation",
+        "status",
+        "completedCount",
+        "totalLessons",
+        "enrolledAt",
+        "updatedAt"
+      ]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-lesson playback position, quiz checkpoint result, and completion state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "watchSeconds": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "quizPassed": {
+          "type": "boolean"
+        },
+        "quizScore": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "lessonId",
+        "moduleId",
+        "completed",
+        "watchSeconds",
+        "durationSeconds",
+        "quizPassed",
+        "quizScore",
+        "updatedAt"
+      ]
+    },
+    "LessonNote": {
+      "title": "LessonNote",
+      "description": "Timestamped student note linked to a specific video lesson.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "lessonTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "timestampSeconds": {
+          "type": "number"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "lessonId",
+        "lessonTitle",
+        "timestampSeconds",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Daily student study activity summary for the dashboard chart.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "minutesStudied": {
+          "type": "number"
+        },
+        "lessonsCompleted": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "minutesStudied",
+        "lessonsCompleted",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/enrollments/{userId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Owner-only enrollment record for the student containing PII and course preferences."
+    },
+    "/enrollments/{userId}/lessonProgress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Per-lesson video progress, completion state, and quiz checkpoint scores."
+    },
+    "/enrollments/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LessonNote" },
+      "description": "Timestamped study notes created by the enrolled student."
+    },
+    "/enrollments/{userId}/studyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "Daily study minutes and completed lesson totals for the student dashboard chart."
+    }
+  }
+}
