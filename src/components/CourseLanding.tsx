@@ -11,6 +11,7 @@ import {
   Database,
   Layers,
   Lock,
+  LogIn,
   Menu,
   Minus,
   Play,
@@ -264,6 +265,16 @@ export function CourseLanding({
                 <span>Admin</span>
               </button>
             )}
+            {!isSignedIn && (
+              <button
+                type="button"
+                onClick={() => void onSignInOnly()}
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogIn className="w-4 h-4 text-[#0fa085]" />
+                <span>Login</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openBuyForm()}
@@ -312,6 +323,19 @@ export function CourseLanding({
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Open Admin Panel</span>
+              </button>
+            )}
+            {!isSignedIn && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void onSignInOnly();
+                }}
+                className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-full transition-colors cursor-pointer"
+              >
+                <LogIn className="w-4 h-4 text-[#0fa085]" />
+                <span>Login</span>
               </button>
             )}
             <button
